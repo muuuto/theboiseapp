@@ -19,6 +19,7 @@ use App\Support\AlbumHistory;
 use App\Support\AlbumLinks;
 use App\Support\Notify;
 use App\Support\Locale;
+use App\Support\AlbumAudio;
 use App\Support\AlbumCover;
 use App\Support\Elevation;
 use App\Support\Media;
@@ -30,6 +31,9 @@ use Illuminate\Support\Facades\Schema;
 
 class ListingController extends Controller
 {
+    // The album was saved but its new audio couldn't be (translated when shown, like the other messages)
+    private const AUDIO_NOT_SAVED = "Album saved, but the audio couldn't be uploaded: try again.";
+
     // Show all listings (the albums the user is in)
     public function index()
     {
@@ -53,6 +57,7 @@ class ListingController extends Controller
                 'location' => $listing->location,
                 'tags' => $this->tags($listing->tags),
                 'isNew' => ! $listing->pivot->seen,
+                'hasAudio' => (bool) $listing->audio_path,
             ]);
 
         // No slogans for the demo account
@@ -129,6 +134,8 @@ class ListingController extends Controller
                     ? $listing->listingUser()->where(fn ($query) => $query->whereNotNull('custom_album_link')->orWhereNotNull('custom_description'))->count()
                     : 0,
                 'videoLinks' => $this->videoLinks($listing->videoLinks),
+                // Same for everyone (no personal versions), plays only when they press play
+                'audio' => AlbumAudio::props($listing),
                 'postedBy' => $listing->user?->name,
                 'people' => $listing->users->map(fn (User $person) => [
                     'id' => $person->id,
@@ -184,6 +191,7 @@ class ListingController extends Controller
         $formFields['logo'] = $request->hasFile('cover') ? AlbumCover::store($request->file('cover')) : null;
 
         $listing = Listing::create($formFields);
+        $audioSaved = AlbumAudio::apply($request, $listing);
         $listing->users()->attach($people);
         $this->savePlaces($listing, $request->input('places', []));
         if ($poster->isAdmin == 1) {
@@ -239,7 +247,7 @@ class ListingController extends Controller
             }
         }
 
-        return redirect('/listings/' . $listing->id)->with('message', 'Album created successfully!');
+        return redirect('/listings/' . $listing->id)->with('message', $audioSaved ? 'Album created successfully!' : self::AUDIO_NOT_SAVED);
     }
 
     // Show Edit Form
@@ -270,6 +278,7 @@ class ListingController extends Controller
 
         $listing->users()->sync($people);
         $listing->update($formFields);
+        $audioSaved = AlbumAudio::apply($request, $listing);
         $this->savePlaces($listing, $request->input('places', []));
         // Only admins set the personal versions: an edit by the poster keeps them as they are
         if ($editor->isAdmin == 1) {
@@ -284,7 +293,7 @@ class ListingController extends Controller
             AlbumEvent::record('updated', $listing, array_filter(['changes' => $changes, 'added' => $added, 'removed' => $removed]));
         }
 
-        return redirect('/listings/' . $listing->id)->with('message', 'Album updated successfully!');
+        return redirect('/listings/' . $listing->id)->with('message', $audioSaved ? 'Album updated successfully!' : self::AUDIO_NOT_SAVED);
     }
 
     // Delete Listing (admins)
@@ -497,6 +506,14 @@ class ListingController extends Controller
             'personal.*.description' => 'nullable|string',
             // Every album has a preview: required when creating, and when editing one that has none
             'cover' => [$listing?->logo ? 'nullable' : 'required', 'image', 'max:20480'],
+            // One optional audio clip (a song, a recording made there). mp4: iPhone voice memos are
+            // often detected as video; oga: WhatsApp .opus notes are detected as audio/ogg
+            'audio' => 'nullable|file|mimes:mp3,m4a,mp4,aac,oga,ogg,opus,wav|max:5120',
+            'audioTitle' => 'nullable|string|max:150',
+            'removeAudio' => 'nullable|boolean',
+        ], [
+            'audio.max' => __('This audio is bigger than 5 MB: try a lower-quality version.'),
+            'audio.mimes' => __('Choose an audio file: mp3, m4a, ogg or wav.'),
         ]);
 
         $tags = collect($data['tags'])->map(fn ($tag) => trim(str_replace(',', ' ', $tag)))->filter();
@@ -594,6 +611,7 @@ class ListingController extends Controller
                         'description' => $row->custom_description ?? '',
                     ]),
                 'cover' => Media::url($listing->logo),
+                'audio' => AlbumAudio::props($listing),
             ] : null,
             // Everyone, the demo account too (for admins: adding it to an album is how recruiters get to see it)
             'users' => User::orderBy('name')->when(! $isAdmin, fn ($query) => $query->where('is_demo', false))->get()

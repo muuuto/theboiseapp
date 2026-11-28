@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, ImagePlus, Link2, Loader2, Plus, Search, Trash2, UserCog, X } from 'lucide-vue-next';
+import { ArrowLeft, ImagePlus, Link2, Loader2, Music, Plus, Search, Trash2, UserCog, X } from 'lucide-vue-next';
 import { formatDate } from '../../time.js';
 import LeafletMap from '../../components/LeafletMap.vue';
 import RequiredMark from '../../components/RequiredMark.vue';
@@ -46,6 +46,10 @@ const form = useForm({
     // Own photos link and/or description for some of the people (empty = the general one)
     personal: props.album?.personal.map((version) => ({ ...version })) ?? [],
     cover: null,
+    // Optional audio clip: a new file replaces the current one, removeAudio drops it
+    audio: null,
+    audioTitle: props.album?.audio?.title ?? '',
+    removeAudio: false,
     trip_id: props.fromTrip?.id ?? null,
 });
 
@@ -138,6 +142,36 @@ function onCover(event) {
     const file = event.target.files[0];
     form.cover = file ?? null;
     if (file) coverPreview.value = URL.createObjectURL(file);
+}
+
+// Audio: refused here when too big, so a 20 MB song isn't uploaded just to be refused
+const AUDIO_MAX_BYTES = 5 * 1024 * 1024;
+// The extensions too: iPhones grey out files like WhatsApp's .opus with "audio/*" alone
+const AUDIO_ACCEPT = 'audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav';
+const audioInput = ref(null);
+const currentAudio = computed(() => props.album?.audio && !form.removeAudio && !form.audio);
+// The title last written from a file name: picking another file replaces it, a typed one stays
+let autoTitle = props.album?.audio?.title ?? '';
+function onAudio(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (file.size > AUDIO_MAX_BYTES) {
+        event.target.value = '';
+        form.setError('audio', t('This audio is bigger than 5 MB: try a lower-quality version.'));
+        return;
+    }
+    form.clearErrors('audio');
+    form.audio = file;
+    form.removeAudio = false;
+    // The file name as the title, unless they wrote one themselves
+    if (!form.audioTitle || form.audioTitle === autoTitle) form.audioTitle = autoTitle = file.name.replace(/\.[^.]+$/, '');
+}
+// Changed their mind about the file they picked: nothing new is uploaded, the current audio stays
+function clearAudio() {
+    form.audio = null;
+    if (audioInput.value) audioInput.value.value = '';
+    form.audioTitle = autoTitle = props.album?.audio?.title ?? '';
+    form.clearErrors('audio');
 }
 
 function submit() {
@@ -346,6 +380,47 @@ const labelClass = 'mb-1.5 block text-sm font-semibold';
                 </label>
                 <p class="text-xs text-slate-500">{{ t('Any photo from the phone is fine: the site resizes it and keeps its shape.') }}</p>
                 <p v-if="form.errors.cover" class="text-sm text-red-600">{{ form.errors.cover }}</p>
+            </section>
+
+            <!-- Optional audio: a song or something recorded there, plays only when someone presses play -->
+            <section class="space-y-3 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+                <span :class="labelClass">{{ t('Audio') }} <span class="font-normal text-slate-500">{{ t('(optional)') }}</span></span>
+                <div v-if="currentAudio" class="space-y-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700">
+                    <p class="flex items-center gap-2 text-sm font-medium"><Music class="size-4 shrink-0 text-accent" /><span class="min-w-0 truncate">{{ album.audio.title }}</span></p>
+                    <audio controls preload="none" :src="album.audio.url" class="w-full" />
+                    <button type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 hover:underline" @click="form.removeAudio = true">
+                        <Trash2 class="size-4" /> {{ t('Remove') }}
+                    </button>
+                </div>
+                <p v-else-if="form.removeAudio" class="flex items-center justify-between gap-2 rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                    {{ t('The audio is removed when you save.') }}
+                    <button type="button" class="shrink-0 font-semibold underline" @click="form.removeAudio = false">{{ t('Undo') }}</button>
+                </p>
+                <div class="flex items-center gap-2">
+                    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl bg-slate-100 px-4 py-3 text-sm ring-1 ring-slate-200 transition hover:ring-accent dark:bg-slate-800 dark:ring-slate-700">
+                        <Music class="size-5 shrink-0 text-slate-500" />
+                        <span class="min-w-0 truncate">{{ form.audio ? form.audio.name : (currentAudio ? t('Replace the audio') : t('Choose an audio file')) }}</span>
+                        <input ref="audioInput" type="file" :accept="AUDIO_ACCEPT" class="sr-only" @change="onAudio" />
+                    </label>
+                    <!-- Picked by mistake: back to the current audio (editing) or to none (new album) -->
+                    <button
+                        v-if="form.audio"
+                        type="button"
+                        class="grid size-11 shrink-0 place-items-center rounded-2xl text-slate-500 ring-1 ring-slate-200 transition hover:bg-slate-50 hover:text-red-600 dark:ring-slate-700 dark:hover:bg-slate-800"
+                        :aria-label="album?.audio ? t('Undo') : t('Remove')"
+                        :title="album?.audio ? t('Undo') : t('Remove')"
+                        @click="clearAudio"
+                    >
+                        <X class="size-5" />
+                    </button>
+                </div>
+                <div v-if="currentAudio || form.audio">
+                    <label for="audioTitle" :class="labelClass">{{ t('Title') }}</label>
+                    <input id="audioTitle" v-model="form.audioTitle" type="text" maxlength="150" :placeholder="t('Example: Campfire, second night')" :class="inputClass" />
+                    <p v-if="form.errors.audioTitle" class="mt-1 text-sm text-red-600">{{ form.errors.audioTitle }}</p>
+                </div>
+                <p class="text-xs text-slate-500">{{ t('A song or something recorded there, up to 5 MB. It plays only when someone presses play.') }}</p>
+                <p v-if="form.errors.audio" class="text-sm text-red-600">{{ form.errors.audio }}</p>
             </section>
 
             <section class="space-y-3 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">

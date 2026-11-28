@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
-    ArrowLeft, Link2, CalendarDays, Check, Copy, ExternalLink, History, MapPin, Plane, Pencil, PlayCircle, ShieldCheck, Trash2, UserCog, Users, Wallet,
+    ArrowLeft, Link2, CalendarDays, Check, Copy, ExternalLink, History, MapPin, Music, Plane, Pencil, PlayCircle, ShieldCheck, Trash2, UserCog, Users, Wallet,
 } from 'lucide-vue-next';
 import LeafletMap from '../../components/LeafletMap.vue';
 import CommentBox from '../../components/CommentBox.vue';
@@ -162,6 +162,12 @@ onMounted(() => {
 
             <section v-if="album.description" class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
                 <div class="rich-text" v-html="album.description" />
+            </section>
+
+            <!-- The album's audio: nothing plays until they press play (and nothing loads before) -->
+            <section v-if="album.audio" class="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+                <p class="flex items-center gap-2 font-semibold"><Music class="size-5 shrink-0 text-accent" /><span class="min-w-0 break-words">{{ album.audio.title }}</span></p>
+                <audio controls preload="none" :src="album.audio.url" class="mt-3 w-full" />
             </section>
 
             <section v-if="videos.length" class="space-y-3">

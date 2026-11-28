@@ -59,6 +59,9 @@ Route::get('/listings/manage', [ListingController::class, 'manage'])->middleware
 // Single Listing
 Route::get('/listings/{listing}', [ListingController::class, 'show'])->middleware('auth');
 
+// The album's audio clip (private: the album's people and admins)
+Route::get('/listings/{listing}/audio', [App\Http\Controllers\AlbumAudioController::class, 'show'])->middleware('auth');
+
 // Show Register/Create Form
 // Registration is invite-only: /register/{token} comes from an invite link
 Route::get('/register/{token?}', [UserController::class, 'create'])->middleware('guest');

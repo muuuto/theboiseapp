@@ -20,6 +20,7 @@ class AlbumHistory
         'videoLinks' => 'videos',
         'cover' => 'preview photo',
         'places' => 'map places',
+        'audio' => 'audio',
     ];
 
     // What an album looks like, to compare before and after an edit
@@ -38,10 +39,11 @@ class AlbumHistory
             'videoLinks' => $listing->videoLinks,
             'cover' => $listing->logo,
             'places' => $listing->places->pluck('place_name')->filter()->implode(' · '),
+            'audio' => $listing->audio_path,
         ];
     }
 
-    // [['field' => 'title', 'from' => ..., 'to' => ...]]: long texts shortened, the preview only "changed"
+    // [['field' => 'title', 'from' => ..., 'to' => ...]]: long texts shortened, the preview and the audio only "changed"
     public static function changes(array $before, array $after): array
     {
         $changes = [];
@@ -49,7 +51,7 @@ class AlbumHistory
             if ((string) ($before[$field] ?? '') === (string) ($after[$field] ?? '')) {
                 continue;
             }
-            $changes[] = $field === 'cover'
+            $changes[] = in_array($field, ['cover', 'audio'], true)
                 ? ['field' => $label, 'from' => null, 'to' => null]
                 : ['field' => $label, 'from' => self::short($before[$field] ?? ''), 'to' => self::short($after[$field] ?? '')];
         }

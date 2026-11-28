@@ -9,11 +9,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use App\Support\AlbumAudio;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class Listing extends Model
 {
     use HasFactory, HasReactions;
+
+    protected static function booted(): void
+    {
+        // The album's audio clip goes with it
+        static::deleted(fn (Listing $listing) => Storage::disk(AlbumAudio::DISK)->deleteDirectory("album-audio/{$listing->id}"));
+    }
 
     public function scopeFilter($query, array $filters) {
         if ($filters['tag'] ?? false) {

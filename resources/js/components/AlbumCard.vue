@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { CalendarDays, MapPin } from 'lucide-vue-next';
+import { CalendarDays, MapPin, Music } from 'lucide-vue-next';
 import { formatDate } from '../time.js';
 
 // eager: the first cards are visible right away, load them immediately instead of lazily
@@ -28,6 +28,15 @@ const dates = computed(() => {
                 />
                 <span v-if="album.isNew" class="absolute top-3 left-3 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white shadow">
                     {{ t('New') }}
+                </span>
+                <span
+                    v-if="album.hasAudio"
+                    class="absolute top-3 right-3 grid size-8 place-items-center rounded-full bg-black/60 text-white shadow"
+                    role="img"
+                    :aria-label="t('Has audio')"
+                    :title="t('Has audio')"
+                >
+                    <Music class="size-4" />
                 </span>
             </div>
 
