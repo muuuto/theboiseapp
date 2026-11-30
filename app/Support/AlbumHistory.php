@@ -72,6 +72,7 @@ class AlbumHistory
                 ? __(':who posted :album with :people', $vars + ['people' => $names('people')])
                 : __(':who posted :album', $vars),
             'updated' => __(':who edited :album', $vars),
+            'notified' => __(':who sent the new album notice for :album to :people', $vars + ['people' => $names('people')]),
             'deleted' => __(':who deleted :album', $vars),
             'permission_granted' => __(':who allowed :user to post albums', $vars),
             'permission_revoked' => __(':who stopped :user from posting albums', $vars),

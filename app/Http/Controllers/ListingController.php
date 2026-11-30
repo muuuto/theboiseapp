@@ -17,6 +17,7 @@ use App\Models\ListingUser;
 use App\Models\AlbumEvent;
 use App\Support\AlbumHistory;
 use App\Support\AlbumLinks;
+use App\Support\AlbumNotices;
 use App\Support\Notify;
 use App\Support\Locale;
 use App\Support\AlbumAudio;
@@ -209,31 +210,7 @@ class ListingController extends Controller
         }
 
         // Tell the people in the album (not who posted it): email and/or phone, as each prefers
-        $recipients = User::findMany($people)->where('id', '!=', $poster->id);
-        Notify::push($recipients, 'album', fn () => [
-            'title' => __('New album: :title', ['title' => $listing->title]),
-            'body' => __(':name posted it. Have a look!', ['name' => $poster->name]),
-            'url' => '/listings/' . $listing->id,
-            'tag' => 'album-' . $listing->id,
-            'image' => Media::url($listing->logo),
-        ]);
-        foreach ($recipients as $user) {
-            if (! Notify::wants($user, 'album', 'email')) {
-                continue;
-            }
-            $email_data = array(
-                'name' => $user['name'],
-                'email' => $user['email'],
-                'albumTitle' => $listing->title,
-                'listing' => $listing,
-                'postedBy' => $poster->name,
-            );
-            Locale::for($user, fn () => Mail::send('/mails/new_album', $email_data, function ($message) use ($email_data) {
-                $message->to($email_data['email'], $email_data['name'])
-                    ->subject(__('New album :title added to theboise.it', ['title' => $email_data['albumTitle']]))
-                    ->from('info@theboise.it', 'TheBoise');
-            }));
-        }
+        AlbumNotices::newAlbum($listing, User::findMany($people)->where('id', '!=', $poster->id), $poster);
 
         // Someone who isn't an admin posted it: the admins not in the album hear about it too
         if ($poster->isAdmin != 1) {

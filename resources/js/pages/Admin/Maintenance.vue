@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
-    Brush, Check, CheckCircle2, ChevronRight, Copy, Crop, Database, Download, Eye, Dumbbell, History, ImagePlus, Sparkles, Mail, MapPin, MapPinned, Mountain, Pencil, Play, Plus, Trash2, UserPlus, XCircle,
+    BellRing, Brush, Check, CheckCircle2, ChevronRight, Copy, Crop, Database, Download, Eye, Dumbbell, History, ImagePlus, Sparkles, Mail, MapPin, MapPinned, Mountain, Pencil, Play, Plus, Trash2, UserPlus, XCircle,
 } from 'lucide-vue-next';
 import { formatDate, fullDate } from '../../time.js';
 import AlbumHistory from '../../components/AlbumHistory.vue';
@@ -21,6 +21,7 @@ const props = defineProps({
     mailTemplates: Object,
     albumPosting: Object, // null until its migration runs
     gym: Array, // who can use the gym tracker, null until its migration runs
+    albumNotice: Object, // { albums: [{ id, title, date, people: [{ id, seen }] }], people: { id: { name, avatar } } }
     decorations: Object,
 });
 
@@ -85,6 +86,20 @@ function setGymEveryone(on) {
 }
 function setGym(person, on) {
     router.put(`/admin/maintenance/gym/${person.id}`, { on }, { preserveScroll: true });
+}
+
+// The "new album" notice, by hand, for people added to an album after it was posted. Who hasn't
+// opened it yet starts ticked
+const notice = useForm({ listingId: null, people: [] });
+const noticeAlbum = computed(() => props.albumNotice.albums.find((album) => album.id === notice.listingId));
+watch(noticeAlbum, (album) => {
+    notice.people = album ? album.people.filter((person) => !person.seen).map((person) => person.id) : [];
+    notice.clearErrors();
+});
+function sendNotice() {
+    if (window.confirm(tc('Send the new album email and notification to :count person?|Send the new album email and notification to :count people?', notice.people.length))) {
+        notice.post('/admin/maintenance/album-notice', { preserveScroll: true });
+    }
 }
 
 // Home page decorations (holidays and birthdays)
@@ -478,6 +493,48 @@ const albumJobs = [
                     <button type="submit" :class="buttonClass" class="bg-brand text-white hover:bg-brand-dark" :disabled="customForm.processing">{{ customId ? t('Save') : t('Add') }}</button>
                 </div>
             </form>
+        </section>
+
+        <!-- The new album notice, by hand -->
+        <section :class="cardClass" class="space-y-4">
+            <div>
+                <h2 class="flex items-center gap-2 text-lg font-bold"><BellRing class="size-5 text-accent" /> {{ t('Send the new album notice') }}</h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ t('Forgot someone when posting an album? Add them to the album first, then send them the email and phone notification the others got. Each person\'s notification settings still apply.') }}
+                </p>
+            </div>
+            <label class="block">
+                <span class="mb-1 block text-xs font-semibold">{{ t('Album') }}</span>
+                <select v-model="notice.listingId" class="h-10 w-full rounded-xl border-0 bg-white px-3 text-sm ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700">
+                    <option :value="null" disabled>{{ t('Pick an album…') }}</option>
+                    <option v-for="album in albumNotice.albums" :key="album.id" :value="album.id">{{ album.title }}{{ album.date ? ` · ${formatDate(album.date, { month: 'short', year: 'numeric' })}` : '' }}</option>
+                </select>
+            </label>
+            <template v-if="noticeAlbum">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-sm font-semibold">{{ t('People in the album') }}</h3>
+                    <span class="text-xs text-slate-500">{{ notice.people.length }}/{{ noticeAlbum.people.length }}</span>
+                    <Link :href="`/listings/${noticeAlbum.id}/edit`" class="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+                        <UserPlus class="size-3.5" /> {{ t('Add someone to the album') }}
+                    </Link>
+                </div>
+                <p v-if="!noticeAlbum.people.length" class="text-sm text-slate-500">{{ t('Nobody is in this album yet.') }}</p>
+                <ul v-else class="max-h-72 divide-y divide-slate-100 overflow-y-auto pr-1 dark:divide-slate-800">
+                    <li v-for="person in noticeAlbum.people" :key="person.id">
+                        <label class="flex cursor-pointer items-center gap-3 py-2">
+                            <input v-model="notice.people" type="checkbox" :value="person.id" class="size-4 shrink-0 rounded accent-teal-600" />
+                            <img v-if="albumNotice.people[person.id]?.avatar" :src="albumNotice.people[person.id].avatar" alt="" class="size-8 shrink-0 rounded-full object-cover" />
+                            <span v-else class="flex size-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold dark:bg-slate-700">{{ albumNotice.people[person.id]?.name.charAt(0).toUpperCase() }}</span>
+                            <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ albumNotice.people[person.id]?.name }}</span>
+                            <span class="shrink-0 text-xs" :class="person.seen ? 'text-slate-500' : 'font-semibold text-accent'">{{ person.seen ? t('opened it') : t('not opened yet') }}</span>
+                        </label>
+                    </li>
+                </ul>
+                <p v-for="(message, key) in notice.errors" :key="key" class="text-sm text-red-600">{{ message }}</p>
+                <button type="button" :class="buttonClass" class="bg-brand text-white hover:bg-brand-dark" :disabled="!notice.people.length || notice.processing" @click="sendNotice">
+                    <Mail class="size-4" /> {{ notice.processing ? t('Sending…') : tc('Send to :count person|Send to :count people', notice.people.length) }}
+                </button>
+            </template>
         </section>
 
         <!-- Gym tracker -->

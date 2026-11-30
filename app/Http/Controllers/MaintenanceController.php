@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Invite;
 use App\Models\AlbumEvent;
 use App\Models\Listing;
+use App\Models\ListingUser;
 use App\Models\User;
 use App\Support\AlbumHistory;
+use App\Support\AlbumNotices;
 use App\Support\Settings;
 use App\Support\Decorations;
 use App\Support\Media;
@@ -64,6 +66,7 @@ class MaintenanceController extends Controller
             ], $backups),
             'mailTemplates' => array_map(fn ($label) => __($label), MailSamples::TEMPLATES),
             'albumPosting' => $this->albumPosting(),
+            'albumNotice' => $this->albumNoticeData(),
             // Who can use the gym tracker (null until its migration runs)
             'gym' => Schema::hasColumn('users', 'can_use_gym')
                 ? User::where('is_demo', false)->orderBy('name')->get()->map(fn (User $user) => [
@@ -140,6 +143,44 @@ class MaintenanceController extends Controller
             ]),
             'history' => AlbumEvent::with('user')->latest('id')->limit(40)->get()->map(fn ($event) => AlbumHistory::describe($event)),
         ];
+    }
+
+    // The albums, newest first, with who's in them and whether they've opened it yet; people once
+    private function albumNoticeData(): array
+    {
+        $people = User::where('is_demo', false)->orderBy('name')->get();
+        $pivots = ListingUser::whereIn('user_id', $people->pluck('id'))->get(['listing_id', 'user_id', 'seen'])->groupBy('listing_id');
+
+        return [
+            'albums' => Listing::orderByDesc('dateFrom')->orderByDesc('id')->get(['id', 'title', 'dateFrom'])->map(fn (Listing $listing) => [
+                'id' => $listing->id,
+                'title' => $listing->title,
+                'date' => $listing->dateFrom,
+                'people' => ($pivots[$listing->id] ?? collect())->map(fn ($pivot) => ['id' => $pivot->user_id, 'seen' => (bool) $pivot->seen])->values(),
+            ]),
+            'people' => $people->mapWithKeys(fn (User $user) => [$user->id => ['name' => $user->name, 'avatar' => Media::url($user->profilePicture)]]),
+        ];
+    }
+
+    // Someone added to an album after it was posted: they get the "new album" email and phone
+    // notification by hand, like the others did (only people in the album; their settings apply)
+    public function albumNotice(Request $request)
+    {
+        $data = $request->validate([
+            'listingId' => 'required|integer|exists:listings,id',
+            'people' => 'required|array|min:1',
+            'people.*' => 'integer',
+        ]);
+        $listing = Listing::findOrFail($data['listingId']);
+        $recipients = $listing->users()->whereIn('users.id', $data['people'])->where('is_demo', false)->get();
+        if ($recipients->isEmpty()) {
+            throw ValidationException::withMessages(['people' => __('Pick people who are in the album.')]);
+        }
+
+        AlbumNotices::newAlbum($listing, $recipients, $listing->user ?? auth()->user());
+        AlbumEvent::record('notified', $listing, ['people' => $recipients->pluck('name')->sort()->values()->all()]);
+
+        return back()->with('message', trans_choice('New album notice sent to :count person|New album notice sent to :count people', $recipients->count()));
     }
 
     public function albumPostingMode(Request $request)

@@ -376,6 +376,7 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin/maintenance')->group(fun
     Route::put('/gym/everyone', [MaintenanceController::class, 'gymEveryone']);
     Route::put('/gym/{user}', [MaintenanceController::class, 'gymAccess']);
     Route::put('/album-posting/{user}', [MaintenanceController::class, 'albumPostingPermission']);
+    Route::post('/album-notice', [MaintenanceController::class, 'albumNotice']);
     Route::post('/{action}', [MaintenanceController::class, 'run']);
     Route::get('/backups/{file}', [MaintenanceController::class, 'download']);
 });

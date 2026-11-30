@@ -437,6 +437,12 @@ Steps (one release each):
     record their start (New workout) and end (Done) time, editable, with "47 min so far" while
     it's going (Italian time, also abroad) and the duration in the list. **To deploy** (quick
     release, one migration): push, cPanel Git deploy, **Backup + run migrations**.
+32. **New album notice by hand**: ✅ Done locally, 291 tests passing (31, Money, is stashed for
+    later). Someone forgotten when an album was posted: add them in the album's edit form, then
+    `/admin/maintenance` → *Send the new album notice*: pick the album, tick the people (who hasn't
+    opened it yet starts ticked), and they get the same email and phone notification as when an
+    album is posted (their notification settings apply). Written in the album history. **To
+    deploy** (no migration): push, cPanel Git deploy.
 15. **Announcement post** (done, written in the chat): write for Matteo an announcement of all these changes, to
     publish as a new post in the forum (what's new, in the site's tone: redesign, maps, likes,
     emails, QR codes, expenses, the app and notifications...).
