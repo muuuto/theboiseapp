@@ -443,8 +443,8 @@ Steps (one release each):
     opened it yet starts ticked), and they get the same email and phone notification as when an
     album is posted (their notification settings apply). Written in the album history. **To
     deploy** (no migration): push, cPanel Git deploy.
-33. **Random photos from the NAS (Immich)**: ⏳ Built, 308 tests passing; Matteo tried the
-    slideshow on the real NAS and likes it (30 Dec 2026). On branch `claude/project-thread-artnq4`, not on main. A slideshow of 12 random photos
+33. **Random photos from the NAS (Immich)**: ✅ Done, 308 tests passing, tried by Matteo with
+    the real NAS (30 Dec 2026). A slideshow of 12 random photos
     near the end of the album page (*Other photos* picks 12 more), only on albums posted by an
     admin; the albums of the others are unchanged. A small program on the NAS (`nas/album-photos`,
     steps in its README) picks them from the Immich album with the same title and gives out links
@@ -455,9 +455,9 @@ Steps (one release each):
     inside the email itself (the links would expire). Same rules: only albums posted by an admin,
     otherwise the email is the usual one.
     - [x] Matteo: try the slideshow on one album with the local site (`NAS_PHOTOS_ALBUMS` in `.env`)
-    - [ ] Matteo: try the emails (maintenance page → test email)
-    **To deploy** (no migration): merge to main, push, cPanel Git deploy, then the three
-    `NAS_PHOTOS_...` lines in the server's `.env`.
+    - [x] Matteo: try the emails (maintenance page → test email)
+    **To deploy** (no migration): cPanel Git deploy, then `NAS_PHOTOS_URL` and `NAS_PHOTOS_SECRET`
+    in the server's `.env` (same values as the local site; no `NAS_PHOTOS_ALBUMS` = all the albums).
 15. **Announcement post** (done, written in the chat): write for Matteo an announcement of all these changes, to
     publish as a new post in the forum (what's new, in the site's tone: redesign, maps, likes,
     emails, QR codes, expenses, the app and notifications...).
