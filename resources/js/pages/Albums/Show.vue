@@ -12,6 +12,7 @@ import LikeButton from '../../components/LikeButton.vue';
 import QrCodeButton from '../../components/QrCodeButton.vue';
 import ReactionBar from '../../components/ReactionBar.vue';
 import AlbumHistory from '../../components/AlbumHistory.vue';
+import AlbumSlideshow from '../../components/AlbumSlideshow.vue';
 
 const props = defineProps({
     album: Object,
@@ -188,6 +189,9 @@ onMounted(() => {
                     </a>
                 </template>
             </section>
+
+            <!-- Random photos from the NAS (admins' albums only) -->
+            <AlbumSlideshow v-if="album.slideshow" :key="album.id" :album-id="album.id" :title="album.title" />
 
             <!-- Albums of the same trip, posted by other people (linked from the album form) -->
             <section v-if="sameTrip.length" class="space-y-3">

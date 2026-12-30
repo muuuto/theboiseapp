@@ -62,6 +62,9 @@ Route::get('/listings/{listing}', [ListingController::class, 'show'])->middlewar
 // The album's audio clip (private: the album's people and admins)
 Route::get('/listings/{listing}/audio', [App\Http\Controllers\AlbumAudioController::class, 'show'])->middleware('auth');
 
+// Random photos of an album from the NAS, for the slideshow (the album's people and admins)
+Route::get('/listings/{listing}/photos', [App\Http\Controllers\AlbumPhotosController::class, 'show'])->middleware('auth');
+
 // Show Register/Create Form
 // Registration is invite-only: /register/{token} comes from an invite link
 Route::get('/register/{token?}', [UserController::class, 'create'])->middleware('guest');

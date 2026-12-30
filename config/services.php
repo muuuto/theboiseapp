@@ -31,4 +31,12 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Random album photos from Immich, through the small program on the NAS (nas/album-photos).
+    // Empty url or secret = off. albums: only these album numbers ("12,15"), empty = all the admins'
+    'nas_photos' => [
+        'url' => env('NAS_PHOTOS_URL'),
+        'secret' => env('NAS_PHOTOS_SECRET'),
+        'albums' => env('NAS_PHOTOS_ALBUMS'),
+    ],
+
 ];

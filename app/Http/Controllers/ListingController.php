@@ -18,6 +18,7 @@ use App\Models\AlbumEvent;
 use App\Support\AlbumHistory;
 use App\Support\AlbumLinks;
 use App\Support\AlbumNotices;
+use App\Support\AlbumPhotos;
 use App\Support\Notify;
 use App\Support\Locale;
 use App\Support\AlbumAudio;
@@ -137,6 +138,8 @@ class ListingController extends Controller
                 'videoLinks' => $this->videoLinks($listing->videoLinks),
                 // Same for everyone (no personal versions), plays only when they press play
                 'audio' => AlbumAudio::props($listing),
+                // Random photos from the NAS, loaded by the page afterwards (admins' albums only)
+                'slideshow' => AlbumPhotos::visibleTo($listing, $user),
                 'postedBy' => $listing->user?->name,
                 'people' => $listing->users->map(fn (User $person) => [
                     'id' => $person->id,

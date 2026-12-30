@@ -443,6 +443,20 @@ Steps (one release each):
     opened it yet starts ticked), and they get the same email and phone notification as when an
     album is posted (their notification settings apply). Written in the album history. **To
     deploy** (no migration): push, cPanel Git deploy.
+33. **Random photos from the NAS (Immich)**: ⏳ Built, 302 tests passing, tried only with a stand-in
+    Immich. On branch `claude/project-thread-artnq4`, not on main. A slideshow of 12 random photos
+    near the end of the album page (*Other photos* picks 12 more), only on albums posted by an
+    admin; the albums of the others are unchanged. A small program on the NAS (`nas/album-photos`,
+    steps in its README) picks them from the Immich album with the same title and gives out links
+    that last 6 hours; the site stores no photos and the Immich key stays on the NAS. NAS off, or no
+    album with that title: no slideshow (admins see why). Random, not favorites: few photos are
+    marked as favorite.
+    - [ ] Matteo: install the program on the NAS, try it on one album with the local site
+          (`NAS_PHOTOS_ALBUMS` in `.env`)
+    - [ ] Then the emails (*new album* and *on this day*): the cover stays the big picture, plus three
+          small photos. Only albums posted by an admin; the other emails stay as they are.
+    **To deploy** (no migration): merge to main, push, cPanel Git deploy, then the three
+    `NAS_PHOTOS_...` lines in the server's `.env`.
 15. **Announcement post** (done, written in the chat): write for Matteo an announcement of all these changes, to
     publish as a new post in the forum (what's new, in the site's tone: redesign, maps, likes,
     emails, QR codes, expenses, the app and notifications...).

@@ -1,0 +1,47 @@
+name: album-photos
+
+# Gives theboise.it a few random photos of an album (see README.md). Immich stays private: only the
+# photos picked go out, through links that expire. Published with Tailscale Funnel, which reaches
+# this container on the NAS's localhost:3001.
+
+services:
+  album-photos:
+    image: node:24-alpine
+    container_name: album-photos
+    command: node server.mjs
+    working_dir: /app
+    environment:
+      # Immich's internal address on the shared "proxy" network
+      - IMMICH_URL=http://immich_server:2283
+      - IMMICH_API_KEY=${IMMICH_API_KEY}
+      - SITE_SECRET=${SITE_SECRET}
+      - PORT=3001
+      - TZ=${TZ}
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+    ports:
+      # Only on the NAS itself: Funnel connects here, nothing else on the LAN can
+      - 127.0.0.1:3001:3001
+    networks:
+      - proxy
+    # It writes nothing and needs no privileges
+    user: node
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: wget -q -T 4 -O /dev/null http://127.0.0.1:3001/health || exit 1
+      start_period: 10s
+      timeout: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+networks:
+  proxy:
+    external: true
