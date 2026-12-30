@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Console\Mail\AnniversaryReminderMail;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use App\Support\MailPhotos;
 use App\Support\Media;
 use App\Support\Notify;
 
@@ -36,6 +37,7 @@ class GenerateAnniversaryNotifications extends Command
                     ->send(new AnniversaryReminderMail($user, collect($notifyUsersCollection[auth()->id()])));
             }
         } else {
+            $photos = new MailPhotos();
             foreach ($notifyUsersCollection as $key => $userWithAlbums) {
                 $user = User::where('id', '=', $key)->first();
                 // Not in an album nor on the site for 18 months: no daily memories for them
@@ -60,7 +62,7 @@ class GenerateAnniversaryNotifications extends Command
                         'image' => Media::url($first->logo),
                     ]);
                     if (Notify::wants($user, 'memories', 'email')) {
-                        Mail::to($user)->send(new AnniversaryReminderMail($user, $filteredListings));
+                        Mail::to($user)->send(new AnniversaryReminderMail($user, $filteredListings, $photos));
                     }
                 }
             }

@@ -53,7 +53,7 @@ class MailSamples
         }
 
         [$subject, $data] = match ($template) {
-            'new_album' => ['New album ' . $album->title . ' added to theboise.it', ['name' => $user->name, 'albumTitle' => $album->title, 'listing' => $album, 'postedBy' => 'Zecca']],
+            'new_album' => ['New album ' . $album->title . ' added to theboise.it', ['name' => $user->name, 'albumTitle' => $album->title, 'listing' => $album, 'postedBy' => 'Zecca', 'photos' => (new MailPhotos())->for($album, $user)]],
             'album_posted' => ['Zecca posted the album ' . $album->title . ' - theboise.it', ['name' => $user->name, 'postedBy' => 'Zecca', 'listing' => $album, 'peopleCount' => 6]],
             'new_comment' => ['New comment added to album ' . $album->title . ' inside theboise.it', ['name' => $user->name, 'commentOfUser' => 'Zecca', 'comment' => $comment, 'albumTitle' => $album->title, 'albumLink' => url('/listings/' . $album->id)]],
             'new_comment_post' => ['New comment added to post Pizza night - theboise.it', ['name' => $user->name, 'commentOfUser' => 'Zecca', 'comment' => "I'm in!\nBringing the beer", 'postTitle' => 'Pizza night', 'postLink' => url('/forum')]],
@@ -80,8 +80,13 @@ class MailSamples
     // Two albums with a preview, the user's own if possible; a made-up one on an empty site
     private static function albums(User $user)
     {
-        $own = $user->exists ? $user->listing()->whereNotNull('logo')->latest('dateFrom')->take(2)->get() : collect();
-        $listings = $own->isNotEmpty() ? $own : Listing::whereNotNull('logo')->latest('dateFrom')->take(2)->get();
+        // While the NAS photos are tried on some albums, those come first: the samples show the photos
+        $tried = AlbumPhotos::triedOn();
+        $pick = fn ($query) => $query->whereNotNull('logo')
+            ->when($tried, fn ($query) => $query->orderByRaw('listings.id in (' . implode(',', $tried) . ') desc'))
+            ->latest('dateFrom')->take(2)->get();
+        $own = $user->exists ? $pick($user->listing()) : collect();
+        $listings = $own->isNotEmpty() ? $own : $pick(Listing::query());
         if ($listings->isEmpty()) {
             $listings = collect([new Listing(['id' => 0, 'title' => 'Sicilia 2026', 'location' => 'Palermo', 'dateFrom' => '2026-08-01', 'dateTo' => '2026-08-08'])]);
         }

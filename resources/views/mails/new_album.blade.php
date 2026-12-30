@@ -7,7 +7,7 @@
 
     <p>{{ isset($postedBy) ? __(':name posted a new album inside THEBOISE. Have a look and leave a comment!', ['name' => $postedBy]) : __('There is a new album inside THEBOISE. Have a look and leave a comment!') }}</p>
 
-    @include('mails.partials.album', ['listing' => $listing, 'note' => 'New album', 'label' => 'Visit the album'])
+    @include('mails.partials.album', ['listing' => $listing, 'note' => 'New album', 'label' => 'Visit the album', 'photos' => $photos ?? []])
 
     <p style="margin-bottom: 0;"><strong>{{ __('theboise.it team') }}</strong></p>
 @endsection

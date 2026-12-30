@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Http;
 
 // A few random photos of an album, straight from Immich on Matteo's NAS (nas/album-photos in this
 // repo): the site asks for them by title and gets temporary links, which the browser opens. No
-// photo is stored here. Only for the albums posted by an admin: the others' photos aren't on the
-// NAS. When the NAS is off, or it has no such album, the page is simply without the slideshow
+// photo is stored here. Three of them also go in the emails (MailPhotos). Only for the albums posted
+// by an admin: the others' photos aren't on the NAS. When the NAS is off, or it has no such album,
+// the page is simply without the slideshow
 class AlbumPhotos
 {
     public const SLIDESHOW = 12;
@@ -25,9 +26,15 @@ class AlbumPhotos
         if (! config('services.nas_photos.url') || ! config('services.nas_photos.secret')) {
             return false;
         }
-        $only = array_filter(array_map('trim', explode(',', (string) config('services.nas_photos.albums'))));
+        $only = self::triedOn();
 
-        return (! $only || in_array((string) $listing->id, $only, true)) && $listing->user?->isAdmin == 1;
+        return (! $only || in_array((int) $listing->id, $only, true)) && $listing->user?->isAdmin == 1;
+    }
+
+    // The album numbers in NAS_PHOTOS_ALBUMS; none = every album posted by an admin
+    public static function triedOn(): array
+    {
+        return array_values(array_filter(array_map('intval', explode(',', (string) config('services.nas_photos.albums')))));
     }
 
     // Not for who has their own photos link: the random photos could include some left out for them.

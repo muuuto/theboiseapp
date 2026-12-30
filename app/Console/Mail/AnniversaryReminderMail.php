@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 use App\Models\User;
+use App\Support\MailPhotos;
 use Illuminate\Support\Collection; 
 
 class AnniversaryReminderMail extends Mailable
@@ -14,11 +15,14 @@ class AnniversaryReminderMail extends Mailable
 
     public $user;
     public $listings;
+    public $albumPhotos; // album id => small photos (MailPhotos)
 
-    public function __construct(User $user, Collection $listings)
+    public function __construct(User $user, Collection $listings, ?MailPhotos $photos = null)
     {
         $this->user = $user;
         $this->listings = $listings;
+        $photos ??= new MailPhotos();
+        $this->albumPhotos = $listings->mapWithKeys(fn ($listing) => [$listing->id => $photos->for($listing, $user)])->all();
     }
 
     public function build()

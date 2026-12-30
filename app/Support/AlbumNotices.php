@@ -19,6 +19,7 @@ class AlbumNotices
             'tag' => 'album-' . $listing->id,
             'image' => Media::url($listing->logo),
         ]);
+        $photos = new MailPhotos();
         foreach ($recipients as $user) {
             if (! Notify::wants($user, 'album', 'email')) {
                 continue;
@@ -29,6 +30,7 @@ class AlbumNotices
                 'albumTitle' => $listing->title,
                 'listing' => $listing,
                 'postedBy' => $poster->name,
+                'photos' => $photos->for($listing, $user),
             );
             Locale::for($user, fn () => Mail::send('/mails/new_album', $email_data, function ($message) use ($email_data) {
                 $message->to($email_data['email'], $email_data['name'])

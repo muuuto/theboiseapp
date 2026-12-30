@@ -1,5 +1,6 @@
 {{-- An album in an email: cover (JPEG, works in Outlook too), title, dates, button.
-     @include('mails.partials.album', ['listing' => $listing, 'label' => 'View album', 'note' => '...']) --}}
+     @include('mails.partials.album', ['listing' => $listing, 'label' => 'View album', 'note' => '...'])
+     With 'photos' (MailPhotos), three small ones under the cover --}}
 @php
     $cover = \App\Support\MailCover::url($listing);
     $from = \Carbon\Carbon::parse($listing->dateFrom);
@@ -15,6 +16,9 @@
                 </a>
             </td>
         </tr>
+    @endif
+    @if ($photos ?? [])
+        @include('mails.partials.album_photos')
     @endif
     <tr>
         <td style="padding: 16px 18px 4px;">

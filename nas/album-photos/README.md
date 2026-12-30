@@ -1,13 +1,14 @@
 # Album photos: random photos from Immich on theboise.it
 
 A small program that runs on the NAS, between the website and Immich. The website asks it for a few
-random photos of an album (by title) and shows them as a slideshow at the end of the album page.
+random photos of an album (by title): a slideshow at the end of the album page, and three small ones
+under the cover in the *new album* and *on this day* emails.
 
 - Immich stays private. Its key stays on the NAS, in `.env` in this folder.
 - Only the photos picked go out, resized by Immich, through links that stop working after 6 hours.
-- The website stores no photos.
-- Only albums posted by an admin have a slideshow. If the NAS is off, the slideshow is not there and
-  the rest of the page works as always.
+- The website stores no photos. The three in an email are inside the email itself.
+- Only for albums posted by an admin. If the NAS is off there are no extra photos, and the page and
+  the emails work as always.
 
 ## 1. Immich key
 

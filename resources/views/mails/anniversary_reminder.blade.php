@@ -12,6 +12,7 @@
             'listing' => $listing,
             'note' => trans_choice(':count year ago|:count years ago', $listing->diffInYears),
             'label' => 'Relive it',
+            'photos' => $albumPhotos[$listing->id] ?? [],
         ])
     @endforeach
 
