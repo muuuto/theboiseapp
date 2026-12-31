@@ -38,14 +38,15 @@ class AlbumPhotos
     }
 
     // Not for who has their own photos link: the random photos could include some left out for them.
-    // Not for the demo account either
+    // Admins get them anyway, they see the whole album. Not for the demo account either
     public static function visibleTo(Listing $listing, User $viewer): bool
     {
         if ($viewer->is_demo || ! self::enabledFor($listing)) {
             return false;
         }
 
-        return ! ListingUser::hasPersonalVersions()
+        return $viewer->isAdmin == 1
+            || ! ListingUser::hasPersonalVersions()
             || ! $listing->listingUser()->where('user_id', $viewer->id)->whereNotNull('custom_album_link')->where('custom_album_link', '!=', '')->exists();
     }
 

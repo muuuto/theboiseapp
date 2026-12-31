@@ -460,6 +460,8 @@ Steps (one release each):
     the three photos. One slow answer from the NAS made the site skip it for a minute, so for all the
     albums after that too. Now each album is asked on its own, up to 3 times; if the photos are still
     missing, `storage/logs/laravel.log` says why.
+    Members with their own photos link on an album get no NAS photos (some may be left out for them);
+    admins get them anyway (31 Dec 2026). A different description alone changes nothing.
     **To deploy** (no migration): cPanel Git deploy, then `NAS_PHOTOS_URL` and `NAS_PHOTOS_SECRET`
     in the server's `.env` (same values as the local site; no `NAS_PHOTOS_ALBUMS` = all the albums).
 15. **Announcement post** (done, written in the chat): write for Matteo an announcement of all these changes, to

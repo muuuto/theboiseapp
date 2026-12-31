@@ -100,6 +100,17 @@ class AlbumPhotosTest extends TestCase
         $this->assertSlideshow(true, $this->anna);
     }
 
+    // Admins see the whole album anyway: their own link hides nothing from them
+    public function test_admins_have_it_even_with_their_own_photos_link(): void
+    {
+        ListingUser::where('listing_id', $this->album->id)->update(['custom_album_link' => 'https://photos.example/own']);
+
+        $this->assertSlideshow(true, $this->admin);
+        $this->actingAs($this->admin)->getJson($this->url())->assertOk();
+        $this->assertSlideshow(false, $this->anna);
+        $this->actingAs($this->anna)->getJson($this->url())->assertNotFound();
+    }
+
     public function test_not_for_the_demo_account(): void
     {
         $demo = User::factory()->create(['is_demo' => true]);

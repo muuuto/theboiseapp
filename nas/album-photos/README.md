@@ -84,7 +84,7 @@ When a slideshow is missing, admins see the reason on the album page.
   can't, there is no slideshow.
 - **New photos or a renamed album** can take up to 5 minutes to show.
 - **Who sees it:** members of the website. Not the demo account, and not friends who have their own
-  photos link for that album.
+  photos link for that album (admins always see it).
 - Anyone who gets a photo link can open that photo until the link expires.
 
 ## Maintenance

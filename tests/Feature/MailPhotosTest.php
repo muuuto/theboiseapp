@@ -198,6 +198,19 @@ class MailPhotosTest extends TestCase
         $this->assertSame([], $this->asked);
     }
 
+    public function test_admins_get_them_even_with_their_own_photos_link(): void
+    {
+        ListingUser::where('listing_id', $this->album->id)->update(['custom_album_link' => 'https://photos.example/own']);
+
+        $this->artisan('notifications:anniversaries')->assertSuccessful();
+
+        $this->assertCount(2, $this->sentMessages());
+        foreach ($this->sentMessages() as $message) {
+            $toAdmin = $message->getEnvelope()->getRecipients()[0]->getAddress() === $this->admin->email;
+            $this->assertPhotosOf($toAdmin ? [$this->album] : [], $message);
+        }
+    }
+
     public function test_the_email_leaves_anyway_when_the_photos_do_not_arrive(): void
     {
         foreach ([
