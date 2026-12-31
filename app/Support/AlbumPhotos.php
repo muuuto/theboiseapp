@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Listing;
-use App\Models\ListingUser;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -37,17 +36,11 @@ class AlbumPhotos
         return array_values(array_filter(array_map('intval', explode(',', (string) config('services.nas_photos.albums')))));
     }
 
-    // Not for who has their own photos link: the random photos could include some left out for them.
-    // Admins get them anyway, they see the whole album. Not for the demo account either
+    // For everyone who can open the album, also with their own photos link: the photos are those of the
+    // main link, which everyone can see. Not for the demo account
     public static function visibleTo(Listing $listing, User $viewer): bool
     {
-        if ($viewer->is_demo || ! self::enabledFor($listing)) {
-            return false;
-        }
-
-        return $viewer->isAdmin == 1
-            || ! ListingUser::hasPersonalVersions()
-            || ! $listing->listingUser()->where('user_id', $viewer->id)->whereNotNull('custom_album_link')->where('custom_album_link', '!=', '')->exists();
+        return ! $viewer->is_demo && self::enabledFor($listing);
     }
 
     // ['status' => 'ok', 'photos' => [['preview' => url, 'thumbnail' => url, 'width', 'height'], …]]

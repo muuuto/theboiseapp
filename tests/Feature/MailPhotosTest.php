@@ -188,26 +188,16 @@ class MailPhotosTest extends TestCase
         $this->assertSame([], $this->asked);
     }
 
-    public function test_not_for_who_has_their_own_photos_link(): void
-    {
-        ListingUser::where('user_id', $this->anna->id)->update(['custom_album_link' => 'https://photos.example/anna']);
-
-        AlbumNotices::newAlbum($this->album, [$this->anna], $this->admin);
-
-        $this->assertPlainEmail();
-        $this->assertSame([], $this->asked);
-    }
-
-    public function test_admins_get_them_even_with_their_own_photos_link(): void
+    public function test_also_for_who_has_their_own_photos_link(): void
     {
         ListingUser::where('listing_id', $this->album->id)->update(['custom_album_link' => 'https://photos.example/own']);
 
         $this->artisan('notifications:anniversaries')->assertSuccessful();
+        AlbumNotices::newAlbum($this->album, [$this->anna], $this->admin);
 
-        $this->assertCount(2, $this->sentMessages());
+        $this->assertCount(3, $this->sentMessages());
         foreach ($this->sentMessages() as $message) {
-            $toAdmin = $message->getEnvelope()->getRecipients()[0]->getAddress() === $this->admin->email;
-            $this->assertPhotosOf($toAdmin ? [$this->album] : [], $message);
+            $this->assertPhotosOf([$this->album], $message);
         }
     }
 

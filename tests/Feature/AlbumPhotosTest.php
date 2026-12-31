@@ -88,27 +88,14 @@ class AlbumPhotosTest extends TestCase
         $this->assertSlideshow(true, $this->anna);
     }
 
-    public function test_not_for_who_has_their_own_photos_link(): void
+    public function test_also_for_who_has_their_own_photos_link_or_description(): void
     {
-        $zecca = User::factory()->create();
-        $this->album->users()->attach($zecca);
-        ListingUser::where('user_id', $zecca->id)->update(['custom_album_link' => 'https://photos.example/zecca']);
-        ListingUser::where('user_id', $this->anna->id)->update(['custom_description' => '<p>Just another text</p>']);
+        ListingUser::where('listing_id', $this->album->id)->update(['custom_album_link' => 'https://photos.example/own', 'custom_description' => '<p>Another text</p>']);
 
-        $this->assertSlideshow(false, $zecca);
-        $this->actingAs($zecca)->getJson($this->url())->assertNotFound();
-        $this->assertSlideshow(true, $this->anna);
-    }
-
-    // Admins see the whole album anyway: their own link hides nothing from them
-    public function test_admins_have_it_even_with_their_own_photos_link(): void
-    {
-        ListingUser::where('listing_id', $this->album->id)->update(['custom_album_link' => 'https://photos.example/own']);
-
-        $this->assertSlideshow(true, $this->admin);
-        $this->actingAs($this->admin)->getJson($this->url())->assertOk();
-        $this->assertSlideshow(false, $this->anna);
-        $this->actingAs($this->anna)->getJson($this->url())->assertNotFound();
+        foreach ([$this->admin, $this->anna] as $user) {
+            $this->assertSlideshow(true, $user);
+            $this->actingAs($user)->getJson($this->url())->assertOk();
+        }
     }
 
     public function test_not_for_the_demo_account(): void

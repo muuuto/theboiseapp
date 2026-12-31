@@ -68,6 +68,9 @@ test('albums with the same title are told apart by their dates, never guessed', 
     assert.equal(findAlbum(list, { title: 'natale', from: '2025-12-25', to: '2025-12-25' }).album.id, 'b');
     assert.equal(findAlbum(list, { title: 'natale', from: '2020-12-25', to: '2020-12-25' }).status, 'several_albums');
     assert.equal(findAlbum(list, { title: 'natale' }).status, 'several_albums');
+    // A full and a reduced copy of the same trip: neither
+    const copies = [...list, { ...list[1], id: 'c' }];
+    assert.equal(findAlbum(copies, { title: 'natale', from: '2025-12-25', to: '2025-12-25' }).status, 'several_albums');
     assert.equal(findAlbum(list, { title: 'Pasqua' }).status, 'no_album');
     assert.equal(findAlbum(list, { title: '' }).status, 'no_album');
 });
