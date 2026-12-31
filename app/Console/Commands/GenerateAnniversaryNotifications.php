@@ -37,7 +37,7 @@ class GenerateAnniversaryNotifications extends Command
                     ->send(new AnniversaryReminderMail($user, collect($notifyUsersCollection[auth()->id()])));
             }
         } else {
-            $photos = new MailPhotos();
+            $photos = new MailPhotos(tries: 3);
             foreach ($notifyUsersCollection as $key => $userWithAlbums) {
                 $user = User::where('id', '=', $key)->first();
                 // Not in an album nor on the site for 18 months: no daily memories for them

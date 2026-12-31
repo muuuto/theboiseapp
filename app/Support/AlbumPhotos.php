@@ -51,10 +51,12 @@ class AlbumPhotos
 
     // ['status' => 'ok', 'photos' => [['preview' => url, 'thumbnail' => url, 'width', 'height'], …]]
     // status without photos: no_album, several_albums (same title), no_photos, offline, error
-    public static function random(Listing $listing, int $count = self::SLIDESHOW): array
+    // $pause: after a missed answer the NAS counts as off for a minute. Right for the pages, not for
+    // the emails: one slow answer would leave all the albums after it without photos
+    public static function random(Listing $listing, int $count = self::SLIDESHOW, bool $pause = true): array
     {
         // The NAS was off a moment ago: don't make every visitor wait for it
-        if (Cache::has(self::OFFLINE)) {
+        if ($pause && Cache::has(self::OFFLINE)) {
             return self::none('offline');
         }
 
@@ -69,7 +71,9 @@ class AlbumPhotos
                     'count' => $count,
                 ]);
         } catch (ConnectionException) {
-            Cache::put(self::OFFLINE, true, 60);
+            if ($pause) {
+                Cache::put(self::OFFLINE, true, 60);
+            }
 
             return self::none('offline');
         }

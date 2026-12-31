@@ -11,6 +11,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Symfony\Component\Mime\Part\DataPart;
 use Tests\TestCase;
 
@@ -30,6 +31,7 @@ class MailPhotosTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Sleep::fake();
         Storage::fake('public');
         Storage::fake('local');
         Storage::disk('public')->put('logos/cover.jpg', $this->image(800, 600));
@@ -80,6 +82,100 @@ class MailPhotosTest extends TestCase
         // Two people get the email, the NAS is asked once
         $this->assertCount(2, $this->sentMessages());
         $this->assertCount(4, $this->asked);
+    }
+
+    public function test_on_this_day_has_them_for_every_admin_album(): void
+    {
+        $albums = [$this->album, $this->albumOf($this->admin, 'Praga'), $this->albumOf($this->admin, 'Capodanno'), $this->albumOf($this->admin, 'Roma')];
+        $annas = $this->albumOf($this->anna, 'Album di Anna');
+
+        $this->artisan('notifications:anniversaries')->assertSuccessful();
+
+        $this->assertCount(2, $this->sentMessages());
+        foreach ($this->sentMessages() as $message) {
+            $this->assertPhotosOf($albums, $message);
+            $this->assertStringContainsString('/listings/' . $annas->id, $message->getOriginalMessage()->getHtmlBody());
+        }
+        // Once per album, not per person: the list and its three photos
+        $this->assertCount(16, $this->asked);
+    }
+
+    // The NAS is on a home connection: one slow answer must not cost the other albums their photos
+    public function test_a_slow_moment_of_the_nas_does_not_leave_albums_without_photos(): void
+    {
+        $albums = [$this->album, $this->albumOf($this->admin, 'Praga'), $this->albumOf($this->admin, 'Roma')];
+        $ok = fn () => Http::response(['status' => 'ok', 'photos' => [$this->photo('a'), $this->photo('b'), $this->photo('c')]]);
+        $image = fn () => Http::response($this->image(1440, 1080));
+        foreach ([
+            'album list times out' => fn () => [$this->failingOn(2, $ok, fn () => throw new ConnectionException('timeout')), null],
+            'Immich not available' => fn () => [$this->failingOn(2, $ok, fn () => Http::response(['error' => 'x'], 502)), null],
+            'a photo times out' => fn () => [null, $this->failingOn(4, $image, fn () => throw new ConnectionException('timeout'))],
+            'a photo fails' => fn () => [null, $this->failingOn(5, $image, fn () => Http::response('', 502))],
+        ] as $case => $answers) {
+            cache()->flush();
+            app('mailer')->getSymfonyTransport()->flush();
+            $this->nas(...$answers());
+
+            $this->artisan('notifications:anniversaries')->assertSuccessful();
+
+            $this->assertCount(2, $this->sentMessages(), $case);
+            foreach ($this->sentMessages() as $message) {
+                $this->assertPhotosOf($albums, $message, $case);
+            }
+        }
+    }
+
+    public function test_with_the_nas_off_the_emails_do_not_wait_long(): void
+    {
+        $this->albumOf($this->admin, 'Praga');
+        $this->albumOf($this->admin, 'Roma');
+        $this->nas(fn () => throw new ConnectionException('timeout'));
+
+        $this->artisan('notifications:anniversaries')->assertSuccessful();
+
+        $this->assertCount(2, $this->sentMessages());
+        foreach ($this->sentMessages() as $message) {
+            $this->assertPhotosOf([], $message);
+        }
+        // Three tries for the first album, one for each of the others
+        $this->assertCount(5, $this->asked);
+        // The album pages are not affected by what happens in the emails
+        $this->assertFalse(cache()->has('nas-photos-offline'));
+    }
+
+    // A page opened a moment before, with the NAS slow, must not switch off the email's photos
+    public function test_the_pause_of_the_album_pages_does_not_apply_to_the_emails(): void
+    {
+        cache()->put('nas-photos-offline', true, 60);
+
+        $this->artisan('notifications:anniversaries')->assertSuccessful();
+
+        foreach ($this->sentMessages() as $message) {
+            $this->assertPhotosOf([$this->album], $message);
+        }
+    }
+
+    public function test_an_album_missing_from_immich_does_not_affect_the_others(): void
+    {
+        $praga = $this->albumOf($this->admin, 'Praga');
+        $roma = $this->albumOf($this->admin, 'Roma');
+        $titles = [];
+        $this->nas(function ($request) use (&$titles) {
+            $titles[] = $request['title'];
+
+            return Http::response($request['title'] === 'Praga'
+                ? ['status' => 'no_album', 'photos' => []]
+                : ['status' => 'ok', 'photos' => [$this->photo('a'), $this->photo('b'), $this->photo('c')]]);
+        });
+
+        $this->artisan('notifications:anniversaries')->assertSuccessful();
+
+        foreach ($this->sentMessages() as $message) {
+            $this->assertPhotosOf([$this->album, $roma], $message);
+            $this->assertStringContainsString('/mail/cover/' . $praga->id, $message->getOriginalMessage()->getHtmlBody());
+        }
+        // A title Immich doesn't have isn't asked again
+        $this->assertSame(['Sicilia', 'Praga', 'Roma'], $titles);
     }
 
     public function test_emails_for_the_albums_of_others_do_not_ask_the_nas(): void
@@ -140,6 +236,29 @@ class MailPhotosTest extends TestCase
         $this->assertStringNotContainsString('cid:', $this->sentMessages()->first()->getOriginalMessage()->getHtmlBody(), $case);
     }
 
+    // Three photos for each of these albums, each one shown in its place, and no others
+    private function assertPhotosOf(array $albums, $message, string $case = ''): void
+    {
+        $sent = $message->getOriginalMessage();
+        $parts = $this->photosIn($message);
+        $names = array_map(fn (DataPart $part) => $part->getFilename(), $parts);
+        $expected = collect($albums)->flatMap(fn (Listing $album) => array_map(fn ($i) => "photo-{$album->id}-{$i}.jpg", [1, 2, 3]))->all();
+        $this->assertEqualsCanonicalizing($expected, $names, $case);
+        foreach ($parts as $part) {
+            $this->assertStringContainsString('cid:' . $part->getContentId(), $sent->getHtmlBody(), $case);
+        }
+    }
+
+    // Answers well, except the nth time
+    private function failingOn(int $nth, callable $good, callable $bad): callable
+    {
+        $times = 0;
+
+        return function () use (&$times, $nth, $good, $bad) {
+            return ++$times === $nth ? $bad() : $good();
+        };
+    }
+
     private function sentMessages(): Collection
     {
         return app('mailer')->getSymfonyTransport()->messages();
@@ -171,7 +290,7 @@ class MailPhotosTest extends TestCase
         Http::fake(function ($request) use ($list, $photo) {
             $this->asked[] = $request->url();
 
-            return $request->url() === self::NAS . '/album' ? $list() : $photo($request->url());
+            return $request->url() === self::NAS . '/album' ? $list($request) : $photo($request->url());
         });
     }
 

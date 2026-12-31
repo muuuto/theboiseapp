@@ -456,6 +456,10 @@ Steps (one release each):
     otherwise the email is the usual one.
     - [x] Matteo: try the slideshow on one album with the local site (`NAS_PHOTOS_ALBUMS` in `.env`)
     - [x] Matteo: try the emails (maintenance page → test email)
+    **Fixed 31 Dec 2026** (313 tests): in an *on this day* email with several albums only the first had
+    the three photos. One slow answer from the NAS made the site skip it for a minute, so for all the
+    albums after that too. Now each album is asked on its own, up to 3 times; if the photos are still
+    missing, `storage/logs/laravel.log` says why.
     **To deploy** (no migration): cPanel Git deploy, then `NAS_PHOTOS_URL` and `NAS_PHOTOS_SECRET`
     in the server's `.env` (same values as the local site; no `NAS_PHOTOS_ALBUMS` = all the albums).
 15. **Announcement post** (done, written in the chat): write for Matteo an announcement of all these changes, to

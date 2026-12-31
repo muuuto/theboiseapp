@@ -8,6 +8,8 @@ use GdImage;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 
 // Three small random photos under the album cover, in the "new album" and "on this day" emails.
 // The links to the NAS stop working after a few hours, while an email is read days later: so the
@@ -21,6 +23,12 @@ class MailPhotos
 
     // Photos already asked for, by album: the same three for everyone who gets this email
     private array $albums = [];
+    // The NAS never answered for an album: the next ones try once, not to wait for a NAS that's off
+    private bool $silent = false;
+
+    public function __construct(private int $tries = 2)
+    {
+    }
 
     // JPEG squares for this person's email: all three, or none
     public function for(Listing $listing, User $reader): array
@@ -29,15 +37,38 @@ class MailPhotos
             return [];
         }
 
-        return $this->albums[$listing->id] ??= rescue(fn () => self::load($listing), []);
+        return $this->albums[$listing->id] ??= rescue(fn () => $this->load($listing), []);
     }
 
-    private static function load(Listing $listing): array
+    // Each album is asked on its own, and again if the NAS was slow or a photo didn't arrive
+    private function load(Listing $listing): array
     {
-        $photos = AlbumPhotos::random($listing, self::COUNT)['photos'];
-        if (count($photos) < self::COUNT) {
-            return [];
+        $tries = $this->silent ? 1 : $this->tries;
+        for ($try = 1; $try <= $tries; $try++) {
+            if ($try > 1) {
+                Sleep::for(2)->seconds();
+            }
+            ['status' => $status, 'photos' => $photos] = AlbumPhotos::random($listing, self::COUNT, pause: false);
+            $this->silent = $status === 'offline' && ($this->silent || $try === $tries);
+            if ($status === 'offline') {
+                continue;
+            }
+            if (count($photos) < self::COUNT) {
+                $status = $status === 'ok' ? 'too_few_photos' : $status;
+                break; // asking again wouldn't change it
+            }
+            if ($squares = self::squares($photos)) {
+                return $squares;
+            }
+            $status = 'photos_not_loaded';
         }
+        Log::warning("Email without the NAS photos for album {$listing->id}: {$status}");
+
+        return [];
+    }
+
+    private static function squares(array $photos): array
+    {
 
         $answers = Http::pool(fn (Pool $pool) => array_map(
             fn ($photo) => $pool->connectTimeout(4)->timeout(10)->withoutRedirecting()->get($photo['preview']),
