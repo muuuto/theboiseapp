@@ -30,6 +30,11 @@ const props = defineProps({
 
 const editing = computed(() => !!props.album);
 
+// A new album can start with people already chosen (the poster, or the trip's): their tags too, as
+// when they're chosen by hand (see "Tags linked to an account" below)
+const startPeople = props.album?.people ?? props.fromTrip?.people ?? (props.alwaysIn ? [props.alwaysIn] : []);
+const personTag = (id) => props.tagLibrary.find((item) => item.userId === id)?.name;
+
 const form = useForm({
     title: props.album?.title ?? props.fromTrip?.title ?? '',
     dateFrom: props.album?.dateFrom ?? props.fromTrip?.dateFrom ?? '',
@@ -39,13 +44,13 @@ const form = useForm({
     places: props.album?.places.map((place) => ({ ...place })) ?? [],
     albumLink: props.album?.albumLink ?? '',
     ...(props.hasImmichTitle ? { immichTitle: props.album?.immichTitle ?? '' } : {}),
-    tags: props.album?.tags.filter((tag) => tag !== 'Youtube') ?? [],
+    tags: props.album?.tags.filter((tag) => tag !== 'Youtube') ?? startPeople.map(personTag).filter(Boolean),
     newTags: [], // tags not in the library yet, confirmed after "did you mean?"
     sameTripAs: null, // another album of the same trip, linked on saving
     unlinkTrip: false, // leave the albums it's linked to
     description: props.album?.description ?? '',
     videoLinks: props.album?.videoLinks.length ? [...props.album.videoLinks] : [],
-    people: props.album?.people ?? props.fromTrip?.people ?? (props.alwaysIn ? [props.alwaysIn] : []),
+    people: startPeople,
     // Own photos link and/or description for some of the people (empty = the general one)
     personal: props.album?.personal.map((version) => ({ ...version })) ?? [],
     cover: null,
@@ -124,12 +129,12 @@ const peopleCount = computed(() => form.people.filter((id) => !props.users.find(
 // Removing the person removes their tag too (removing the tag keeps the person)
 watch(() => [...form.people], (people, before = []) => {
     for (const id of people.filter((id) => !before.includes(id))) {
-        const tag = props.tagLibrary.find((item) => item.userId === id);
-        if (tag && !form.tags.includes(tag.name)) form.tags = [...form.tags, tag.name];
+        const tag = personTag(id);
+        if (tag && !form.tags.includes(tag)) form.tags = [...form.tags, tag];
     }
     for (const id of before.filter((id) => !people.includes(id))) {
-        const tag = props.tagLibrary.find((item) => item.userId === id);
-        if (tag) form.tags = form.tags.filter((name) => name !== tag.name);
+        const tag = personTag(id);
+        if (tag) form.tags = form.tags.filter((name) => name !== tag);
     }
 });
 watch(() => [...form.tags], (tags, before = []) => {
