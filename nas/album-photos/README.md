@@ -85,8 +85,11 @@ When a slideshow is missing, admins see the reason on the album page.
 - **New photos or a renamed album** can take up to 5 minutes to show.
 - **Who sees it:** everyone who can open the album on the website, also with their own photos link.
   Not the demo account.
-- **Full and reduced version of an album:** the Immich album with the website's title is the one
-  everyone sees, so it must be the reduced one. Give the full one another title, e.g. "Title (full)".
+- **Another title in Immich:** write it in *Immich title*, in the album form on the website (admins
+  only). Empty = the album's title. If Immich doesn't have it there are no photos: the album's title
+  isn't tried.
+- **Full and reduced version of an album:** everyone in the album sees the photos of the Immich album
+  used, so it must be the reduced one: write its title in *Immich title*.
 - Anyone who gets a photo link can open that photo until the link expires.
 
 ## Maintenance

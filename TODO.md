@@ -460,8 +460,10 @@ Steps (one release each):
     the three photos. One slow answer from the NAS made the site skip it for a minute, so for all the
     albums after that too. Now each album is asked on its own, up to 3 times; if the photos are still
     missing, `storage/logs/laravel.log` says why.
-    Everyone in the album gets them, also with their own photos link (Matteo, 31 Dec 2026). When an
-    album has a full and a reduced version, the Immich album with the site's title must be the reduced.
+    Everyone in the album gets them, also with their own photos link (Matteo, 31 Dec 2026). The
+    optional *Immich title* of an album (form, admins only, `listings.immich_title`) says which Immich
+    album to use when it isn't the one with the same title, e.g. the reduced version of an album.
+    Needs its migration (`2026_12_31_000000_add_immich_title_to_listings`), from the maintenance page.
     **To deploy** (no migration): cPanel Git deploy, then `NAS_PHOTOS_URL` and `NAS_PHOTOS_SECRET`
     in the server's `.env` (same values as the local site; no `NAS_PHOTOS_ALBUMS` = all the albums).
 15. **Announcement post** (done, written in the chat): write for Matteo an announcement of all these changes, to
