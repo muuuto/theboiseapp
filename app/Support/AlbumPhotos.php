@@ -59,7 +59,9 @@ class AlbumPhotos
             $response = Http::withToken(config('services.nas_photos.secret'))->acceptJson()
                 ->connectTimeout(4)->timeout(12)
                 ->post($base . '/album', [
-                    'title' => $listing->title,
+                    // Its title in Immich when it's another one. If Immich doesn't have that, the album's
+                    // title isn't tried: it could be the version with the photos not for everyone
+                    'title' => $listing->immich_title ?: $listing->title,
                     'from' => $listing->dateFrom,
                     'to' => $listing->dateTo,
                     'count' => $count,

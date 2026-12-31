@@ -21,6 +21,7 @@ class AlbumHistory
         'cover' => 'preview photo',
         'places' => 'map places',
         'audio' => 'audio',
+        'immichTitle' => 'Immich title',
     ];
 
     // What an album looks like, to compare before and after an edit
@@ -40,6 +41,7 @@ class AlbumHistory
             'cover' => $listing->logo,
             'places' => $listing->places->pluck('place_name')->filter()->implode(' · '),
             'audio' => $listing->audio_path,
+            'immichTitle' => $listing->immich_title,
         ];
     }
 

@@ -17,6 +17,9 @@ class Listing extends Model
 {
     use HasFactory, HasReactions;
 
+    // Admins only: it could give away that an album has another version
+    protected $hidden = ['immich_title'];
+
     protected static function booted(): void
     {
         // The album's audio clip goes with it

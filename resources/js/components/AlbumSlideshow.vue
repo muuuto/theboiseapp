@@ -29,7 +29,7 @@ const current = computed(() => photos.value[index.value]);
 const nextIndex = computed(() => (index.value + 1) % photos.value.length);
 
 const problems = {
-    no_album: () => t('No Immich album has this title.'),
+    no_album: () => t('Immich has no album with this title: set the right one in "Immich title", in the album form.'),
     several_albums: () => t('Several Immich albums have this title and similar dates.'),
     no_photos: () => t('The Immich album has no photos to show.'),
     offline: () => t("The NAS isn't answering."),

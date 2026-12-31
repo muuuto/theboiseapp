@@ -191,6 +191,7 @@ class ListingController extends Controller
 
         $formFields = $this->validateAlbum($request);
         $people = $this->people($request, $poster);
+        $formFields += self::immichTitle($request, null);
         $formFields['user_id'] = $poster->id;
         $formFields['logo'] = $request->hasFile('cover') ? AlbumCover::store($request->file('cover')) : null;
 
@@ -244,7 +245,7 @@ class ListingController extends Controller
         $editor = auth()->user();
         abort_unless($editor->canEditAlbum($listing), 403, 'Unauthorized Action');
 
-        $formFields = $this->validateAlbum($request, $listing);
+        $formFields = $this->validateAlbum($request, $listing) + self::immichTitle($request, $listing);
         $people = $this->people($request, $editor, $listing);
         $before = AlbumHistory::snapshot($listing);
         $peopleBefore = $listing->users()->pluck('users.id');
@@ -457,6 +458,22 @@ class ListingController extends Controller
         return $people->push($owner)->unique()->values()->all();
     }
 
+    // The album's title in Immich, for the photos from the NAS: set by admins on the albums posted by
+    // an admin (the others have none). Not offered before its migration
+    private static function hasImmichTitle(?Listing $listing): bool
+    {
+        return auth()->user()->isAdmin == 1
+            && (! $listing || $listing->user?->isAdmin == 1)
+            && Schema::hasColumn('listings', 'immich_title');
+    }
+
+    private static function immichTitle(Request $request, ?Listing $listing): array
+    {
+        return $request->has('immichTitle') && self::hasImmichTitle($listing)
+            ? ['immich_title' => trim((string) $request->input('immichTitle')) ?: null]
+            : [];
+    }
+
     private function validateAlbum(Request $request, ?Listing $listing = null): array
     {
         $data = $request->validate([
@@ -470,6 +487,7 @@ class ListingController extends Controller
             'places.*.placeName' => 'nullable|string|max:255',
             // The photos link, a video link, or both (a vlog can be just a YouTube video)
             'albumLink' => 'nullable|url|max:255',
+            'immichTitle' => 'nullable|string|max:255',
             'tags' => 'required|array|min:1',
             'tags.*' => 'string|max:50',
             // New tags the poster confirmed after the "did you mean?" (see Tags)
@@ -565,8 +583,10 @@ class ListingController extends Controller
     private function formProps(?Listing $listing): array
     {
         $isAdmin = auth()->user()->isAdmin == 1;
+        $hasImmichTitle = self::hasImmichTitle($listing);
 
         return [
+            'hasImmichTitle' => $hasImmichTitle,
             'canPersonalize' => $isAdmin,
             'alwaysIn' => $isAdmin ? null : ($listing?->user_id ?? auth()->id()),
             'album' => $listing ? [
@@ -577,6 +597,7 @@ class ListingController extends Controller
                 'location' => $listing->location,
                 'places' => $this->places($listing),
                 'albumLink' => $listing->albumLink,
+                'immichTitle' => $hasImmichTitle ? ($listing->immich_title ?? '') : '',
                 'tags' => $this->tags($listing->tags),
                 'description' => SafeHtml::clean($listing->description),
                 'videoLinks' => $this->videoLinks($listing->videoLinks),

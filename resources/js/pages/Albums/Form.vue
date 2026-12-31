@@ -20,6 +20,8 @@ const props = defineProps({
     linkable: { type: Array, default: null },
     // Admins only: different link/description for someone (the others never see this section)
     canPersonalize: Boolean,
+    // Admins, on the albums posted by an admin: the album's title in Immich, for the NAS photos
+    hasImmichTitle: Boolean,
     // Not admins: the poster is always in their own album
     alwaysIn: { type: Number, default: null },
     // Made from a planned trip: title, dates, place and people already filled in
@@ -36,6 +38,7 @@ const form = useForm({
     // Pins on the map: none, one or more (e.g. "Londra e Dublino")
     places: props.album?.places.map((place) => ({ ...place })) ?? [],
     albumLink: props.album?.albumLink ?? '',
+    ...(props.hasImmichTitle ? { immichTitle: props.album?.immichTitle ?? '' } : {}),
     tags: props.album?.tags.filter((tag) => tag !== 'Youtube') ?? [],
     newTags: [], // tags not in the library yet, confirmed after "did you mean?"
     sameTripAs: null, // another album of the same trip, linked on saving
@@ -225,6 +228,12 @@ const labelClass = 'mb-1.5 block text-sm font-semibold';
                     <input id="albumLink" v-model="form.albumLink" type="url" :placeholder="t('Shared album link: Google Photos, Drive, Amazon Photos…')" :class="inputClass" />
                     <p v-if="form.errors.albumLink" class="mt-1 text-sm text-red-600">{{ form.errors.albumLink }}</p>
                     <p v-else class="mt-1 text-xs text-slate-500">{{ t('The photos link, a video below, or both: at least one.') }}</p>
+                </div>
+                <div v-if="hasImmichTitle">
+                    <label for="immichTitle" :class="labelClass">{{ t('Immich title') }} <span class="font-normal text-slate-500">{{ t('(optional)') }}</span></label>
+                    <input id="immichTitle" v-model="form.immichTitle" type="text" maxlength="255" :placeholder="form.title" :class="inputClass" />
+                    <p v-if="form.errors.immichTitle" class="mt-1 text-sm text-red-600">{{ form.errors.immichTitle }}</p>
+                    <p v-else class="mt-1 text-xs text-slate-500">{{ t('The Immich album the slideshow and the emails take photos from. Everyone in this album can see them. Empty: the one with the same title.') }}</p>
                 </div>
                 <div>
                     <span :class="labelClass">{{ t('Tags') }}<RequiredMark /></span>
