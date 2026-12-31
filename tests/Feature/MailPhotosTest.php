@@ -232,6 +232,22 @@ class MailPhotosTest extends TestCase
         }
     }
 
+    public function test_the_on_this_day_sample_has_the_three_newest_albums(): void
+    {
+        $albums = [];
+        foreach ([1, 2, 3, 4] as $daysAgo) {
+            $day = now()->subDays($daysAgo)->format('Y-m-d');
+            $albums[$daysAgo] = $this->albumOf($this->admin, "Album {$daysAgo}");
+            $albums[$daysAgo]->update(['dateFrom' => $day, 'dateTo' => $day]);
+        }
+
+        $this->actingAs($this->admin)->post('/admin/maintenance/test-email', ['template' => 'anniversary_reminder'])->assertSessionHasNoErrors();
+
+        $message = $this->sentMessages()->sole();
+        $this->assertPhotosOf([$albums[1], $albums[2], $albums[3]], $message);
+        $this->assertStringNotContainsString('/listings/' . $albums[4]->id . '"', $message->getOriginalMessage()->getHtmlBody());
+    }
+
     private function assertPlainEmail(string $case = ''): void
     {
         $this->assertCount(1, $this->sentMessages(), $case);

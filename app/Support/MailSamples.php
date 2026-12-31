@@ -36,7 +36,7 @@ class MailSamples
     // $user is who the email pretends to be for: their name and their albums
     public static function send(string $template, string $to, User $user): void
     {
-        $listings = self::albums($user);
+        $listings = self::albums($user, $template === 'anniversary_reminder' ? 3 : 2);
         $album = $listings->first();
         $comment = '<p>What a trip! 😄<br>Who has the photos of the last evening?</p>';
 
@@ -77,14 +77,14 @@ class MailSamples
         Mail::send('mails.' . $template, $data, fn ($message) => $message->to($to)->subject('[Test] ' . $subject)->from('info@theboise.it', 'TheBoise'));
     }
 
-    // Two albums with a preview, the user's own if possible; a made-up one on an empty site
-    private static function albums(User $user)
+    // The newest albums with a preview, the user's own if possible; a made-up one on an empty site
+    private static function albums(User $user, int $count)
     {
         // While the NAS photos are tried on some albums, those come first: the samples show the photos
         $tried = AlbumPhotos::triedOn();
         $pick = fn ($query) => $query->whereNotNull('logo')
             ->when($tried, fn ($query) => $query->orderByRaw('listings.id in (' . implode(',', $tried) . ') desc'))
-            ->latest('dateFrom')->take(2)->get();
+            ->latest('dateFrom')->take($count)->get();
         $own = $user->exists ? $pick($user->listing()) : collect();
         $listings = $own->isNotEmpty() ? $own : $pick(Listing::query());
         if ($listings->isEmpty()) {
